@@ -1,0 +1,342 @@
+-- ==========================================
+-- P0RNHUBZ AUTO BOUNTY SYSTEM
+-- Developer: Saan
+-- Version: 2.0.0 (Professional Release)
+-- ==========================================
+
+local P0RNHUBZ = {}
+P0RNHUBZ.Name = "P0RNHUBZ"
+P0RNHUBZ.Dev = "Saan"
+P0RNHUBZ.Version = "2.0.0"
+
+-- ==========================================
+-- 1. CONFIGURATION & SETTINGS
+-- ==========================================
+
+local Config = {
+    -- General Settings
+    EnableAutoBounty = true,
+    MinBountyValue = 50000, -- Minimum bounty to engage
+    MaxDistanceToTarget = 150, -- Max range to start engagement
+    
+    -- Combat Settings
+    UseFruitAbilities = true,
+    UseSwordCombos = true,
+    UseFightingStyles = true,
+    DodgeOnLowHealth = true,
+    DodgeChance = 0.7, -- 70% chance to dodge when hit
+    
+    -- Humanization (Anti-Ban)
+    HumanizeInput = true,
+    RandomDelayMin = 0.1, -- Seconds
+    RandomDelayMax = 0.4, -- Seconds
+    JitterMovement = true,
+    
+    -- UI Settings
+    ThemeColor = Color3.fromRGB(255, 50, 50), -- Red/Pornhub theme
+    FontSize = 18,
+}
+
+-- ==========================================
+-- 2. UTILITY FUNCTIONS
+-- ==========================================
+
+local function waitWithDelay()
+    if Config.HumanizeInput then
+        local delay = math.random(Config.RandomDelayMin * 1000, Config.RandomDelayMax * 1000) / 1000
+        wait(delay)
+    else
+        wait(0.1)
+    end
+end
+
+local function getLocalPlayer()
+    return game.Players.LocalPlayer
+end
+
+local function getCharacter()
+    local player = getLocalPlayer()
+    if player and player.Character then
+        return player.Character
+    end
+    return nil
+end
+
+local function getHumanoid()
+    local char = getCharacter()
+    if char then
+        return char:FindFirstChild("Humanoid")
+    end
+    return nil
+end
+
+local function getCframe()
+    local char = getCharacter()
+    if char then
+        return char:GetPrimaryPartCFrame()
+    end
+    return CFrame.new()
+end
+
+-- ==========================================
+-- 3. TARGETING SYSTEM
+-- ==========================================
+
+local function findTarget()
+    local localPlayer = getLocalPlayer()
+    local localChar = getCharacter()
+    if not localChar then return nil end
+    
+    local localPos = localChar:GetPrimaryPart().Position
+    local bestTarget = nil
+    local minDist = math.huge
+    local highestBounty = 0
+    
+    for _, player in pairs(game.Players:GetPlayers()) do
+        if player ~= localPlayer and player.Character then
+            local targetChar = player.Character
+            local targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
+            
+            if targetRoot then
+                local dist = (localPos - targetRoot.Position).Magnitude
+                local bounty = player.Bounty.Value or 0
+                
+                -- Filter by distance and bounty
+                if dist < Config.MaxDistanceToTarget and bounty >= Config.MinBountyValue then
+                    -- Prioritize higher bounty
+                    if bounty > highestBounty then
+                        highestBounty = bounty
+                        bestTarget = player
+                        minDist = dist
+                    end
+                end
+            end
+        end
+    end
+    
+    return bestTarget
+end
+
+-- ==========================================
+-- 4. COMBAT ENGINE (INTELLIGENT)
+-- ==========================================
+
+local function activateAbility(key)
+    -- Simulates key press for abilities
+    local inputService = game:GetService("UserInputService")
+    inputService:SendKeyEvent(true, key, false, false)
+    waitWithDelay()
+    inputService:SendKeyEvent(false, key, false, false)
+end
+
+local function swingSword()
+    -- Simulates sword attack
+    local inputService = game:GetService("UserInputService")
+    inputService:SendMouseButtonEvent(0, 0, 0, true) -- Left Click
+    waitWithDelay()
+    inputService:SendMouseButtonEvent(0, 0, 0, false)
+end
+
+local function performCombo(target)
+    -- Advanced Combo Logic
+    -- 1. Close Distance
+    local char = getCharacter()
+    if not char then return end
+    
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if root then
+        -- Move towards target
+        local targetPos = target.Character:GetPrimaryPart().Position
+        local currentPos = root.Position
+        
+        -- Simple pathfinding approximation (move directly)
+        local direction = (targetPos - currentPos).Unit
+        root.CFrame = root.CFrame + direction * 10
+        
+        wait(0.2)
+        
+        -- 2. Execute Combo Sequence
+        -- Standard PvP Combo: Light Attack -> Heavy Attack -> Ability
+        
+        if Config.UseSwordCombos then
+            swingSword()
+            wait(0.1)
+            swingSword()
+            wait(0.1)
+        end
+        
+        if Config.UseFruitAbilities then
+            -- Activate primary ability (usually Z or X depending on setup)
+            -- We try common keys: Z, X, C
+            activateAbility("Z")
+            wait(0.3)
+            activateAbility("X")
+            wait(0.2)
+        end
+        
+        -- 3. Dash/Move away if enemy is close
+        if (root.Position - targetPos).Magnitude < 20 then
+             -- Backdash simulation
+             root.CFrame = root.CFrame + direction * -15
+        end
+    end
+end
+
+local function handleDodge()
+    -- Simple dodge logic: Jump or Strafe
+    local humanoid = getHumanoid()
+    if humanoid and Config.DodgeOnLowHealth then
+        if math.random(1, 100) / 100 < Config.DodgeChance then
+            humanoid:Jump()
+            wait(0.1)
+        end
+    end
+end
+
+-- ==========================================
+-- 5. MAIN LOOP
+-- ==========================================
+
+local function runAutoBounty()
+    print("[P0RNHUBZ] Starting Auto Bounty System...")
+    
+    while true do
+        local target = findTarget()
+        
+        if target and target.Character then
+            -- ENGAGING TARGET
+            print("[P0RNHUBZ] Engaging: " .. target.Name)
+            
+            -- Approach
+            local char = getCharacter()
+            local root = char:FindFirstChild("HumanoidRootPart")
+            local targetPos = target.Character:GetPrimaryPart().Position
+            
+            -- Move closer if too far
+            if (root.Position - targetPos).Magnitude > 10 then
+                local dir = (targetPos - root.Position).Unit
+                root.CFrame = root.CFrame + dir * 5
+                wait(0.1)
+            else
+                -- COMBAT PHASE
+                performCombo(target)
+                
+                -- Check if target died
+                if not target.Character or not target.Character:FindFirstChild("HumanoidRootPart") then
+                    print("[P0RNHUBZ] Target eliminated.")
+                    wait(2) -- Wait for respawn or new target
+                end
+            end
+        else
+            -- SEARCHING FOR NEW TARGET
+            -- Idle animation or movement
+            local char = getCharacter()
+            if char then
+                -- Slight idle movement to look human
+                if Config.JitterMovement then
+                    local root = char:FindFirstChild("HumanoidRootPart")
+                    if root then
+                        root.CFrame = root.CFrame * CFrame.Angles(math.random(-1,1)*0.1, math.random(-1,1)*0.1, 0)
+                    end
+                end
+            end
+            wait(1)
+        end
+        
+        -- Safety check for health
+        local humanoid = getHumanoid()
+        if humanoid and humanoid.Health < 50 then
+            print("[P0RNHUBZ] Low Health! Retreating...")
+            -- Simple retreat logic
+            local root = char:FindFirstChild("HumanoidRootPart")
+            if root then
+                root.CFrame = root.CFrame + Vector3.new(0,0,10)
+            end
+            wait(2)
+        end
+    end
+end
+
+-- ==========================================
+-- 6. UI CREATION (DELTA EXECUTOR COMPATIBLE)
+-- ==========================================
+
+local function createUI()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "P0RNHUBZ_UI"
+    screenGui.ResetOnSpawn = false
+    screenGui.ZIndexBehavior = ZIndexBehavior.Sibling
+    screenGui.Parent = game.CoreGui
+
+    local frame = Instance.new("Frame")
+    frame.Name = "MainFrame"
+    frame.Size = UDim2.new(0, 300, 0, 150)
+    frame.Position = UDim2.new(0.5, -150, 0.1, 0)
+    frame.BackgroundColor3 = Config.ThemeColor
+    frame.BackgroundTransparency = 0.2
+    frame.BorderSizePixel = 2
+    frame.BorderColor3 = Color3.fromRGB(255, 255, 255)
+    frame.Parent = screenGui
+
+    local title = Instance.new("TextLabel")
+    title.Name = "Title"
+    title.Size = UDim2.new(1, 0, 0, 40)
+    title.Text = "P0RNHUBZ | Dev: Saan"
+    title.Font = Enum.Font.GothicBold
+    title.TextSize = 20
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.BackgroundTransparency = 1
+    title.Parent = frame
+
+    local statusLabel = Instance.new("TextLabel")
+    statusLabel.Name = "Status"
+    statusLabel.Size = UDim2.new(1, -20, 0, 30)
+    statusLabel.Position = UDim2.new(0, 10, 0, 50)
+    statusLabel.Text = "Status: Searching..."
+    statusLabel.Font = Enum.Font.Gothic
+    statusLabel.TextSize = 16
+    statusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    statusLabel.BackgroundTransparency = 1
+    statusLabel.Parent = frame
+
+    local devLabel = Instance.new("TextLabel")
+    devLabel.Name = "DevLabel"
+    devLabel.Size = UDim2.new(1, 0, 0, 20)
+    devLabel.Position = UDim2.new(0, 0, 1, -20)
+    devLabel.Text = "v2.0.0 | Professional PvP"
+    devLabel.Font = Enum.Font.Gothic
+    devLabel.TextSize = 12
+    devLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+    devLabel.BackgroundTransparency = 1
+    devLabel.Parent = frame
+
+    return screenGui, statusLabel
+end
+
+-- ==========================================
+-- 7. INITIALIZATION
+-- ==========================================
+
+local function init()
+    local ui, statusLabel = createUI()
+    
+    -- Start the main loop in a coroutine to prevent blocking
+    coroutine.wrap(function()
+        while true do
+            local target = findTarget()
+            if target then
+                statusLabel.Text = "Status: Engaging " .. target.Name
+                performCombo(target)
+            else
+                statusLabel.Text = "Status: Searching for Bounty..."
+            end
+            wait(0.5)
+        end
+    end)()
+    
+    print("[P0RNHUBZ] Initialized by Saan")
+end
+
+-- Run the script
+init()
+runAutoBounty()
